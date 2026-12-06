@@ -1,97 +1,48 @@
 # Auto-Valuator
 
-An automated vehicle valuation system that predicts the market value of used cars based on various features and specifications. This project applies machine learning techniques to provide accurate price estimates for automotive transactions.
+**What is a fair price for this used car in Germany?** Pick make, model, year, mileage and power and get a fair-price range, a verdict on a listing's asking price, the reasons in euros, and a depreciation curve.
 
-## Project Overview
+**Live:** https://krish2248.github.io/Auto-Valuator/ — the model runs in your browser, no server.
 
-Auto-Valuator addresses the challenge of determining fair market value for used vehicles. By analyzing historical sales data and vehicle characteristics, the system generates price predictions that help both buyers and sellers make informed decisions.
+![Screenshot](docs/screenshot.png)
 
-## Features
+## Data
+[Germany Cars Dataset](https://www.kaggle.com/datasets/ander289386/cars-germany) on Kaggle — 46,405 AutoScout24 listings of cars first registered 2011–2021, published June 2021, licence **CC0 (public domain)**. Nothing was scraped for this project. After cleaning (every step and row count in [`notebooks/01_data.ipynb`](notebooks/01_data.ipynb)): **43,694 listings, 33 makes, 386 models**. Columns: make, model, year, mileage, power, fuel, gearbox, offer type, price — no body type, trim, condition or accident history.
 
-### Core Functionality
-- **Price Prediction**: Machine learning model predicts vehicle value based on input features
-- **Feature Analysis**: Understand which factors most influence vehicle pricing
-- **Market Trends**: Insights into pricing patterns across different vehicle segments
+## Results
+Grouped split (a re-listed car can't be in both train and test): 34,963 training listings, 8,731 test listings. Targets are log prices; errors in euros on the test set ([`notebooks/02_models.ipynb`](notebooks/02_models.ipynb), [`reports/metrics.json`](reports/metrics.json)).
 
-### Input Parameters
-The valuation model considers multiple vehicle attributes:
+| Model | Test MAE | Median error | MAPE | R² | 5-fold grouped CV MAE |
+|---|---:|---:|---:|---:|---:|
+| Median price by make, model and age | €3,044 | €1,470 | 18.4 % | 0.773 | €3,107 ± 58 |
+| Ridge regression (log price) | €1,954 | €975 | 11.5 % | 0.916 | €1,981 ± 48 |
+| Random forest | €1,970 | €998 | 12.0 % | 0.928 | €2,033 ± 38 |
+| CatBoost | €1,761 | €872 | 10.4 % | 0.940 | €1,812 ± 38 |
+| LightGBM (log price) | €1,650 | €849 | 10.1 % | 0.945 | €1,701 ± 41 |
+| LightGBM quantile p50 | €1,688 | €856 | 10.2 % | 0.936 | €1,734 ± 46 |
+| **Shipped model** (p50, fitted on 85 % of training data) | **€1,717** | **€856** | **10.3 %** | **0.934** | — |
 
-| Category | Features |
-|----------|----------|
-| **Basic Info** | Make, Model, Year, Trim Level |
-| **Specifications** | Engine Size, Transmission Type, Fuel Type |
-| **Condition** | Mileage, Accident History, Service Records |
-| **Additional** | Location, Color, Number of Previous Owners |
+**Price range:** LightGBM p10/p90 quantile models cover only 71.6 % of test prices on their own; a conformal correction (CQR) fitted on the held-out 15 % of the training data brings coverage to **81.1 %** (target 80 %), with a median width of 32 % of the price.
 
-## Technical Implementation
+**Explanations:** exact Shapley values of the seven inputs, in euros, against 40 random listings (128 coalitions, computed in the browser). Average absolute effect on test cars: power €4,438, year €3,694, make & model €2,785, mileage €2,325, gearbox €1,248, fuel €499, offer type €162. TreeSHAP on the model's own features is in the notebook.
 
-### Machine Learning Approach
+The browser evaluates the exported LightGBM trees (`web/predictor.js`); a test checks it matches the Python model (`npm test`).
 
-The valuation system employs regression techniques to predict continuous price values:
+## Limitations
+- **2021 asking prices**, not sale prices; used-car prices in Germany rose after 2021.
+- Condition, trim, equipment and accident history are unknown to the model.
+- Models with fewer than 15 listings are pooled per make ("Other BMW models").
 
-1. **Data Collection**: Aggregated vehicle sales data from multiple sources
-2. **Feature Engineering**: Transformed raw data into meaningful features
-3. **Model Training**: Applied regression algorithms (Linear, Random Forest, Gradient Boosting)
-4. **Validation**: Cross-validation to ensure prediction reliability
-5. **Deployment**: Production-ready prediction pipeline
-
-### Algorithms Evaluated
-
-| Algorithm | Use Case |
-|-----------|----------|
-| Linear Regression | Baseline model, interpretable coefficients |
-| Decision Tree | Captures non-linear relationships |
-| Random Forest | Ensemble method for improved accuracy |
-| Gradient Boosting | Optimized for prediction performance |
-| XGBoost | High-performance gradient boosting |
-
-### Feature Importance
-
-Key factors influencing vehicle valuation:
-1. **Age/Year**: Primary depreciation factor
-2. **Mileage**: Direct correlation with wear and value
-3. **Make/Model**: Brand value and reliability reputation
-4. **Condition**: Accident history significantly impacts value
-5. **Market Demand**: Popular models retain value better
-
-## Model Performance
-
-| Metric | Score |
-|--------|-------|
-| R² Score | 0.85+ |
-| Mean Absolute Error | Varies by segment |
-| Mean Percentage Error | <10% |
-
-## Applications
-
-- **Dealership Pricing**: Automate trade-in valuations
-- **Insurance Claims**: Estimate replacement values
-- **Personal Use**: Research fair prices before buying/selling
-- **Market Analysis**: Track pricing trends over time
-
-## Installation
-
+## Run
 ```bash
-git clone https://github.com/krish2248/Auto-Valuator.git
-cd Auto-Valuator
-pip install -r requirements.txt
+uv sync --all-extras
+uv run python -m autoval.data      # clean → data/processed.parquet
+uv run python -m autoval.train     # CV, test metrics, interval → reports/metrics.json, models/
+uv run python -m autoval.export    # → web/model.json
+uv run python -m autoval.pages     # → web/cars/*/ (24 depreciation guides) + sitemap
+uv run pytest && npm test
+python -m http.server -d web 4173
 ```
+API (FastAPI, `POST /predict`, `GET /health`): `uv run uvicorn api.main:app --port 7860`; `Dockerfile` targets Hugging Face Spaces (Docker) or Railway.
 
-## Dependencies
-
-```
-numpy>=1.21.0
-pandas>=1.3.0
-scikit-learn>=0.24.0
-xgboost>=1.4.0
-matplotlib>=3.4.0
-seaborn>=0.11.0
-```
-
-## Contributing
-
-Contributions are welcome. Please open an issue to discuss proposed changes before submitting a pull request.
-
-## License
-
-MIT License
+MIT licence.
