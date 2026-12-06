@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auto-Valuator — fair price range for a used car in Germany</title>
+<meta name="description" content="Enter make, model, year, mileage and power: get a fair-price range for a used car in Germany, see whether a listing is a bargain or expensive, and why — from 43,694 AutoScout24 listings.">
+<meta name="theme-color" content="#0d1117">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="model.json" as="fetch" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script>try{const t=localStorage.getItem('av:theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30"> Auto-Valuator</a>
+  <button id="theme" class="ghost" type="button" aria-label="Switch light/dark theme">◐</button>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1>What is a fair price for this used car?</h1>
+    <p>A price range for used cars in Germany, learned from <b id="n-rows">43,694</b> AutoScout24 listings. <span class="muted">Prices are 2021 asking prices, not sale prices — see <a href="#about">how it works</a>.</span></p>
+  </section>
+  <div class="grid">
+    <form class="card form" id="form" autocomplete="off">
+      <h2>Your car</h2>
+      <label>Make <select id="make" name="make"></select></label>
+      <label>Model <select id="model" name="model"></select></label>
+      <div class="row2">
+        <label>First registered <select id="year" name="year"></select></label>
+        <label>Power (hp) <input id="hp" name="hp" type="number" inputmode="numeric" min="40" max="700" step="1"></label>
+      </div>
+      <label>Mileage <span class="out" id="km-out"></span>
+        <input id="mileage" name="mileage" type="range" min="0" max="300000" step="1000" aria-describedby="km-out">
+      </label>
+      <fieldset><legend>Fuel</legend><div class="seg" id="fuel"></div></fieldset>
+      <fieldset><legend>Gearbox</legend><div class="seg" id="gear"></div></fieldset>
+      <label>Offer type <select id="offer" name="offer"></select></label>
+    </form>
+    <div class="stack">
+      <section class="card result" aria-live="polite">
+        <h2 class="sr-only">Estimate</h2>
+        <svg id="gauge" viewBox="0 0 320 190" role="img" aria-labelledby="g-title"><title id="g-title">Price gauge</title></svg>
+        <p class="range">Fair range <b id="low">–</b> – <b id="high">–</b></p>
+        <p class="likely">most likely <b id="likely">–</b></p>
+        <p class="muted small" id="interval-note"></p>
+      </section>
+      <section class="card">
+        <h2>Is this listing fair?</h2>
+        <label class="ask">Asking price (€) <input id="ask" type="number" inputmode="numeric" min="0" step="100" placeholder="e.g. 12500"></label>
+        <div class="fairbar" aria-hidden="true"><div class="zones"><i class="z1"></i><i class="z2"></i><i class="z3"></i><i class="z4"></i></div><b id="ask-mark" hidden></b></div>
+        <div class="fairlab" aria-hidden="true"><span>bargain</span><span>good</span><span>fair</span><span>expensive</span></div>
+        <p id="verdict" class="verdict" aria-live="polite"></p>
+      </section>
+    </div>
+  </div>
+  <div class="grid two">
+    <section class="card">
+      <h2>Why this price</h2>
+      <p class="muted small" id="why-base"></p>
+      <div id="waterfall" class="waterfall"></div>
+      <p id="why" class="plain"></p>
+    </section>
+    <section class="card">
+      <h2>Depreciation: <span id="dep-title"></span></h2>
+      <svg id="dep" viewBox="0 0 520 260" role="img" aria-labelledby="dep-t"><title id="dep-t">Most likely price by first-registration year</title></svg>
+      <p class="muted small">Same car and yearly mileage, different first-registration years (2021 listing prices). Your car is marked.</p>
+    </section>
+  </div>
+  <section class="card" id="popular"><h2>Depreciation guides</h2><div id="guides" class="guides"></div></section>
+  <section class="card about" id="about">
+    <h2>How it works — and how good it is</h2>
+    <p><b>Data.</b> <a href="https://www.kaggle.com/datasets/ander289386/cars-germany">Germany Cars Dataset</a> (AutoScout24 listings, 2011–2021 registrations, published June 2021, CC0). After cleaning: <span id="m-rows"></span> listings, <span id="m-models"></span> models. These are <i>asking</i> prices in 2021 — real sale prices are usually lower, and used-car prices rose after 2021.</p>
+    <p><b>Model.</b> Gradient-boosted trees (LightGBM) predict the 10th, 50th and 90th percentile of log price; the range is then widened just enough (conformalized quantile regression) that it contains the real price for 80 % of held-out listings. The explanation shows exact Shapley values of your inputs, in euros, against 40 random listings.</p>
+    <div class="tablewrap"><table id="metrics"><caption>Held-out test set: listings of cars never seen in training</caption></table></div>
+    <p class="muted small">Not financial advice. The model knows nothing about condition, accident history, trim or equipment — check those yourself.</p>
+  </section>
+</main>
+<footer class="foot">Auto-Valuator by <a href="https://github.com/krish2248">Krish Soni</a> · <a href="https://github.com/krish2248/Auto-Valuator">source, notebooks and metrics</a> · MIT</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
