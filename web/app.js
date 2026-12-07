@@ -1,13 +1,20 @@
-import { createPredictor } from './predictor.js';
-
 const $ = (s) => document.querySelector(s);
 const euro = (v) => `€${(Math.round(v / 100) * 100).toLocaleString('en-GB')}`;
 const signed = (v) => `${v >= 0 ? '+' : '−'}${euro(Math.abs(v))}`;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// The model lives in a Web Worker (worker.js); this thread only renders.
 document.body.classList.add('loading');
-const M = await (await fetch('model.json')).json();
-const P = createPredictor(M);
+const worker = new Worker('worker.js', { type: 'module' });
+let reqId = 0;
+const M = await new Promise((resolve) => {
+  worker.addEventListener('message', function onMeta({ data }) {
+    if (data.type === 'meta') {
+      worker.removeEventListener('message', onMeta);
+      resolve(data.meta);
+    }
+  });
+});
 document.body.classList.remove('loading');
 
 // ---------------------------------------------------------------- theme
@@ -156,8 +163,7 @@ const LABEL = {
   gearbox: (c) => `${c.gear} gearbox`,
   'offer type': (c) => `Offer: ${c.offer}`,
 };
-function explain(car) {
-  const { base, phi } = P.shapley(car);
+function explain(car, base, phi) {
   const rows = Object.entries(phi).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const max = Math.max(...rows.map(([, v]) => Math.abs(v)), 1);
   $('#why-base').textContent = `Start: ${euro(base)}, the average price the model gives 40 random listings. Each input then moves the price up or down; together they add up to the most likely price.`;
@@ -175,14 +181,8 @@ function explain(car) {
 }
 
 // ---------------------------------------------------------------- depreciation
-function depreciation(car) {
+function depreciation(car, pts) {
   $('#dep-title').textContent = carName(car);
-  const kmYear = car.mileage / Math.max(M.listingYear - car.year, 0.5) || 15000;
-  const pts = [];
-  for (let y = 2011; y <= M.listingYear; y++) {
-    const c = { ...car, year: y, mileage: Math.round(kmYear * Math.max(M.listingYear - y, 0.5)) };
-    pts.push({ y, ...P.predict(c) });
-  }
   const W = 520, H = 260, L = 56, R = 14, T = 14, B = 34;
   const ymax = niceMax(Math.max(...pts.map((p) => p.high)) * 1.05);
   const X = (y) => L + ((y - 2011) / (M.listingYear - 2011)) * (W - L - R);
@@ -196,22 +196,27 @@ function depreciation(car) {
 }
 
 // ---------------------------------------------------------------- update
-let timer = 0;
+let lastCar = null;
 function update() {
   const car = readCar();
+  lastCar = car;
   $('#km-out').textContent = `${car.mileage.toLocaleString('en-GB')} km`;
-  current = P.predict(car);
-  drawGauge(current);
-  countUp($('#low'), current.low);
-  countUp($('#high'), current.high);
-  countUp($('#likely'), current.likely);
-  verdict();
-  depreciation(car);
-  clearTimeout(timer);
-  timer = setTimeout(() => explain(car), 120);
+  worker.postMessage({ type: 'value', id: ++reqId, car });
   const q = new URLSearchParams(Object.entries(car).map(([k, v]) => [k, String(v)]));
   history.replaceState(null, '', `?${q}`);
 }
+worker.addEventListener('message', ({ data }) => {
+  if (data.id !== reqId) return; // a newer request is on its way
+  if (data.type === 'value') {
+    current = data.price;
+    drawGauge(current);
+    countUp($('#low'), current.low);
+    countUp($('#high'), current.high);
+    countUp($('#likely'), current.likely);
+    verdict();
+    depreciation(lastCar, data.curve);
+  } else if (data.type === 'shapley') explain(lastCar, data.base, data.phi);
+});
 
 $('#make').addEventListener('change', () => { fillModels($('#make').value); update(); });
 $('#model').addEventListener('change', () => { applyModelDefaults(); update(); });
