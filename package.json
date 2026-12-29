@@ -1,1 +1,1 @@
-{ "type": "module", "private": true, "scripts": { "test": "node --test tests/predictor.test.mjs" } }
+{ "type": "module", "private": true, "scripts": { "test": "node --test tests/predictor.test.mjs tests/market.test.mjs" } }

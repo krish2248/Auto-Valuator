@@ -4,20 +4,18 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Auto-Valuator — fair price range for a used car in Germany</title>
 <meta name="description" content="Enter make, model, year, mileage and power: get a fair-price range for a used car in Germany, see whether a listing is a bargain or expensive, and why — from 43,694 AutoScout24 listings.">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#f3f5f8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<script>try{const t=localStorage.getItem('av:theme');if(t)document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
 <header class="top">
   <a class="brand" href="./"><img src="icon.svg" alt="" width="30" height="30"> Auto-Valuator</a>
-  <button id="theme" class="ghost" type="button" aria-label="Switch light/dark theme">◐</button>
 </header>
 <main class="wrap">
   <section class="intro">
     <h1>What is a fair price for this used car?</h1>
-    <p>A price range for used cars in Germany, learned from <b id="n-rows">43,694</b> AutoScout24 listings. <span class="muted">Prices are 2021 asking prices, not sale prices — see <a href="#about">how it works</a>.</span></p>
+    <p>A price range for used cars in Germany, learned from <b id="n-rows">43,694</b> AutoScout24 listings. <span class="muted">Brought up to 2026 asking prices. See <a href="#about">how it works</a>.</span></p>
   </section>
   <div class="grid">
     <form class="card form" id="form" autocomplete="off">
@@ -28,9 +26,10 @@
         <label>First registered <select id="year" name="year"></select></label>
         <label>Power (hp) <input id="hp" name="hp" type="number" inputmode="numeric" min="40" max="700" step="1"></label>
       </div>
-      <label>Mileage <span class="out" id="km-out"></span>
-        <input id="mileage" name="mileage" type="range" min="0" max="300000" step="1000" aria-describedby="km-out">
-      </label>
+      <div class="km"><label for="km">Mileage (km)</label>
+        <input id="km" type="text" inputmode="numeric" autocomplete="off">
+        <input id="mileage" name="mileage" type="range" min="0" max="300000" step="1000" aria-label="Mileage slider">
+      </div>
       <fieldset><legend>Fuel</legend><div class="seg" id="fuel"></div></fieldset>
       <fieldset><legend>Gearbox</legend><div class="seg" id="gear"></div></fieldset>
       <label>Offer type <select id="offer" name="offer"></select></label>
@@ -41,7 +40,12 @@
         <svg id="gauge" viewBox="0 0 320 190" role="img" aria-labelledby="g-title"><title id="g-title">Price gauge</title></svg>
         <p class="range">Fair range <b id="low">–</b> – <b id="high">–</b></p>
         <p class="likely">most likely <b id="likely">–</b></p>
+        <p class="condition-note" id="condition-note"></p>
         <p class="muted small" id="interval-note"></p>
+      </section>
+      <section class="card">
+        <h2>Condition</h2>
+        <div id="condition" class="condition"></div>
       </section>
       <section class="card">
         <h2>Is this listing fair?</h2>
@@ -62,16 +66,18 @@
     <section class="card">
       <h2>Depreciation: <span id="dep-title"></span></h2>
       <svg id="dep" viewBox="0 0 520 260" role="img" aria-labelledby="dep-t"><title id="dep-t">Most likely price by first-registration year</title></svg>
-      <p class="muted small">Same car and yearly mileage, different first-registration years (2021 listing prices). Your car is marked.</p>
+      <p class="muted small">Same car and yearly mileage, different first-registration years (2026 prices, normal condition). Your car is marked.</p>
     </section>
   </div>
   <section class="card" id="popular"><h2>Depreciation guides</h2><div id="guides" class="guides"></div></section>
   <section class="card about" id="about">
     <h2>How it works — and how good it is</h2>
-    <p><b>Data.</b> <a href="https://www.kaggle.com/datasets/ander289386/cars-germany">Germany Cars Dataset</a> (AutoScout24 listings, 2011–2021 registrations, published June 2021, CC0). After cleaning: <span id="m-rows"></span> listings, <span id="m-models"></span> models. These are <i>asking</i> prices in 2021 — real sale prices are usually lower, and used-car prices rose after 2021.</p>
+    <p><b>Data.</b> <a href="https://www.kaggle.com/datasets/ander289386/cars-germany">Germany Cars Dataset</a> (AutoScout24 listings, 2011–2021 registrations, published June 2021, CC0). After cleaning: <span id="m-rows"></span> listings, <span id="m-models"></span> models. These are <i>asking</i> prices in 2021 — real sale prices are usually lower.</p>
+    <p><b>Prices today.</b> The model says what a car cost in 2021. To bring that up to date, six common models were compared with their average asking price on AutoUncle in 2026 (Jazz, Golf, Corsa, Fiesta, Yaris, BMW 320). Same first-registration year and mileage, they now cost between 7 % less and 30 % more than the model’s 2021 price, <b id="m-factor"></b> on average. That average is applied to every car and the range is widened to match. Six models is a small sample, so check live listings before you pay.</p>
+    <p><b>Condition.</b> The dataset has no damage information. Scratches, dents and windscreen take off a typical German repair bill, based on price ranges published by <a href="https://www.adac.de/rund-ums-fahrzeug/reparatur-pflege-wartung/reparatur-rueckruf/smart-repair/">ADAC</a>, <a href="https://www.autobild.de/artikel/beulendoktor-13943265.html">Auto Bild</a> and <a href="https://www.tuvsud.com/de-de/presse-und-medien/2026/juli/rund-ein-drittel-der-glasschaeden-sind-reparabel">TÜV SÜD</a>. Wear and tear (+5 % to −15 %) is a rule of thumb, not measured.</p>
     <p><b>Model.</b> Gradient-boosted trees (LightGBM) predict the 10th, 50th and 90th percentile of log price; the range is then widened just enough (conformalized quantile regression) that it contains the real price for 80 % of held-out listings. The explanation shows exact Shapley values of your inputs, in euros, against 40 random listings.</p>
     <div class="tablewrap"><table id="metrics"><caption>Held-out test set: listings of cars never seen in training</caption></table></div>
-    <p class="muted small">Not financial advice. The model knows nothing about condition, accident history, trim or equipment — check those yourself.</p>
+    <p class="muted small">Not financial advice. The model knows nothing about accident history, trim, equipment or cars first registered after 2021.</p>
   </section>
 </main>
 <footer class="foot">Auto-Valuator by <a href="https://github.com/krish2248">Krish Soni</a> · <a href="https://github.com/krish2248/Auto-Valuator">source, notebooks and metrics</a> · MIT</footer>

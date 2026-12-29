@@ -1,3 +1,5 @@
+import { CONDITION, MARKET_YEAR, parseKm } from './market.js';
+
 const $ = (s) => document.querySelector(s);
 const euro = (v) => `€${(Math.round(v / 100) * 100).toLocaleString('en-GB')}`;
 const signed = (v) => `${v >= 0 ? '+' : '−'}${euro(Math.abs(v))}`;
@@ -16,14 +18,6 @@ const M = await new Promise((resolve) => {
   });
 });
 document.body.classList.remove('loading');
-
-// ---------------------------------------------------------------- theme
-$('#theme').addEventListener('click', () => {
-  const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
-  const next = dark ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('av:theme', next); } catch {}
-});
 
 // ---------------------------------------------------------------- form
 const cat = M.catalogue;
@@ -47,6 +41,14 @@ const setSeg = (el, v) => el.querySelectorAll('button').forEach((b) => b.setAttr
 const segValue = (el) => el.querySelector('[aria-pressed="true"]')?.dataset.v;
 seg($('#fuel'), M.categories.fuel);
 seg($('#gear'), M.categories.gear);
+$('#condition').innerHTML = Object.entries(CONDITION).map(([key, g]) => `<fieldset><legend>${g.label}</legend><div class="seg" id="c-${key}"></div></fieldset>`).join('');
+for (const [key, g] of Object.entries(CONDITION)) {
+  const el = $(`#c-${key}`);
+  seg(el, g.options.map((o) => o.id));
+  el.querySelectorAll('button').forEach((b, i) => (b.textContent = g.options[i].label));
+  setSeg(el, g.options[0].id);
+}
+const readCondition = () => Object.fromEntries(Object.keys(CONDITION).map((k) => [k, segValue($(`#c-${k}`))]));
 
 const modelName = (make, m) => (m.endsWith('(other)') ? `Other ${make === 'Other' ? 'makes' : `${make} models`}` : m);
 const carName = (c) => (c.model.endsWith('(other)') ? modelName(c.make, c.model) : `${c.make} ${c.model}`);
@@ -108,7 +110,7 @@ function drawGauge(p) {
   const angle = -90 + 180 * t(p.likely);
   $('#gauge').innerHTML = `<title id="g-title">Price gauge: fair range ${euro(p.low)} to ${euro(p.high)}, most likely ${euro(p.likely)}</title>
     <path class="gauge-track" d="${arc(0, 1)}"/><path class="gauge-band" d="${arc(t(p.low), Math.max(t(p.high), t(p.low) + 0.005))}"/>${ticks}
-    <line class="needle" x1="160" y1="160" x2="160" y2="56" style="transform:rotate(${reduced ? angle : lastAngle}deg)"/><circle class="hub" cx="160" cy="160" r="9"/>`;
+    <line class="needle" x1="160" y1="160" x2="160" y2="92" style="transform:rotate(${reduced ? angle : lastAngle}deg)"/><circle class="hub" cx="160" cy="160" r="9"/>`;
   const needle = $('#gauge .needle');
   if (!reduced) requestAnimationFrame(() => requestAnimationFrame(() => (needle.style.transform = `rotate(${angle}deg)`)));
   lastAngle = angle;
@@ -163,20 +165,21 @@ const LABEL = {
   gearbox: (c) => `${c.gear} gearbox`,
   'offer type': (c) => `Offer: ${c.offer}`,
 };
-function explain(car, base, phi) {
-  const rows = Object.entries(phi).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+function explain(car, base, phi, marketEuros, damage) {
+  const label = (k) => LABEL[k]?.(car) ?? k;
+  const rows = [...Object.entries(phi), [`Prices ${M.listingYear} → ${MARKET_YEAR}`, marketEuros], ...damage.map((d) => [d.label, d.euros])].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const max = Math.max(...rows.map(([, v]) => Math.abs(v)), 1);
-  $('#why-base').textContent = `Start: ${euro(base)}, the average price the model gives 40 random listings. Each input then moves the price up or down; together they add up to the most likely price.`;
+  $('#why-base').textContent = `Start: ${euro(base)}, the average price the model gives 40 random listings. Each line then moves the price up or down; together they add up to the most likely price.`;
   $('#waterfall').innerHTML = rows
     .map(([k, v]) => {
       const w = ((Math.abs(v) / max) * 50).toFixed(1);
       const style = v >= 0 ? `left:50%;width:${w}%` : `right:50%;width:${w}%`;
-      return `<div class="wf"><span>${LABEL[k](car)}</span><div class="bar"><i class="${v >= 0 ? 'up' : 'down'}" style="${style}"></i></div><span class="v">${signed(v)}</span></div>`;
+      return `<div class="wf"><span>${label(k)}</span><div class="bar"><i class="${v >= 0 ? 'up' : 'down'}" style="${style}"></i></div><span class="v">${signed(v)}</span></div>`;
     })
     .join('');
   const plus = rows.filter(([, v]) => v > 150).slice(0, 2);
   const minus = rows.filter(([, v]) => v < -150).slice(0, 2);
-  const words = (list) => list.map(([k, v]) => `${k === 'car' ? LABEL[k](car) : LABEL[k](car).replace(/^[A-Z][a-z]/, (w) => w.toLowerCase())} (${signed(v)})`).join(' and ');
+  const words = (list) => list.map(([k, v]) => `${k === 'car' ? label(k) : label(k).replace(/^[A-Z][a-z]/, (w) => w.toLowerCase())} (${signed(v)})`).join(' and ');
   $('#why').textContent = [plus.length ? `Raising the price: ${words(plus)}.` : '', minus.length ? `Lowering it: ${words(minus)}.` : ''].join(' ');
 }
 
@@ -200,9 +203,10 @@ let lastCar = null;
 function update() {
   const car = readCar();
   lastCar = car;
-  $('#km-out').textContent = `${car.mileage.toLocaleString('en-GB')} km`;
-  worker.postMessage({ type: 'value', id: ++reqId, car });
-  const q = new URLSearchParams(Object.entries(car).map(([k, v]) => [k, String(v)]));
+  if (document.activeElement !== $('#km')) $('#km').value = car.mileage.toLocaleString('en-GB');
+  const condition = readCondition();
+  worker.postMessage({ type: 'value', id: ++reqId, car, condition });
+  const q = new URLSearchParams(Object.entries({ ...car, ...condition }).map(([k, v]) => [k, String(v)]));
   history.replaceState(null, '', `?${q}`);
 }
 worker.addEventListener('message', ({ data }) => {
@@ -213,15 +217,22 @@ worker.addEventListener('message', ({ data }) => {
     countUp($('#low'), current.low);
     countUp($('#high'), current.high);
     countUp($('#likely'), current.likely);
+    const off = data.clean.likely - data.price.likely;
+    $('#condition-note').textContent = Math.abs(off) < 50 ? '' : off > 0 ? `${euro(off)} less than the same car without this damage (${euro(data.clean.likely)}).` : `${euro(-off)} more than the same car in normal condition (${euro(data.clean.likely)}).`;
     verdict();
     depreciation(lastCar, data.curve);
-  } else if (data.type === 'shapley') explain(lastCar, data.base, data.phi);
+  } else if (data.type === 'shapley') explain(lastCar, data.base, data.phi, data.marketEuros, data.damage);
 });
 
 $('#make').addEventListener('change', () => { fillModels($('#make').value); update(); });
 $('#model').addEventListener('change', () => { applyModelDefaults(); update(); });
 for (const id of ['#year', '#offer', '#hp']) $(id).addEventListener('change', update);
 $('#mileage').addEventListener('input', update);
+$('#km').addEventListener('input', () => {
+  const km = parseKm($('#km').value);
+  if (km !== null) { $('#mileage').value = km; update(); }
+});
+$('#km').addEventListener('blur', () => ($('#km').value = Number($('#mileage').value).toLocaleString('en-GB')));
 $('#ask').addEventListener('input', verdict);
 
 // ---------------------------------------------------------------- about + guides
@@ -229,8 +240,9 @@ const fmtInt = (n) => n.toLocaleString('en-GB');
 $('#n-rows').textContent = fmtInt(M.metrics.data.rows);
 $('#m-rows').textContent = fmtInt(M.metrics.data.rows);
 $('#m-models').textContent = fmtInt(M.metrics.data.models);
+$('#m-factor').textContent = `${((M.market.factor - 1) * 100).toFixed(0)} % more`;
 const iv = M.metrics.interval;
-$('#interval-note').textContent = `Range = 80 % prediction interval: on ${fmtInt(M.metrics.data.test)} held-out listings it contained the asking price ${(iv.coverage_conformal * 100).toFixed(1)} % of the time.`;
+$('#interval-note').textContent = `Asking price in ${MARKET_YEAR}: the ${M.listingYear} model price × ${M.market.factor.toFixed(2)}. On ${fmtInt(M.metrics.data.test)} test listings the ${M.listingYear} range was right ${(iv.coverage_conformal * 100).toFixed(0)} % of the time; today’s range is wider because the market change differs by car.`;
 const rowsT = [...Object.entries(M.metrics.test).map(([n, m]) => [n.replace(' (deployed)', ''), m, '']), ['This site: p10/p50/p90, fitted on 85 % of training data', M.metrics.deployed, 'deployed']]
   .map(([name, m, cls]) => `<tr class="${cls}"><td>${name}</td><td>€${fmtInt(Math.round(m.mae))}</td><td>€${fmtInt(Math.round(m.median_ae))}</td><td>${m.mape.toFixed(1)} %</td><td>${m.r2.toFixed(3)}</td></tr>`)
   .join('');
@@ -254,6 +266,7 @@ $('#mileage').value = q.get('mileage') || '90000';
 if (q.get('hp')) $('#hp').value = q.get('hp');
 if (q.get('fuel')) setSeg($('#fuel'), q.get('fuel'));
 if (q.get('gear')) setSeg($('#gear'), q.get('gear'));
+for (const [k, g] of Object.entries(CONDITION)) if (g.options.some((o) => o.id === q.get(k))) setSeg($(`#c-${k}`), q.get(k));
 if (q.get('offer')) $('#offer').value = q.get('offer');
 else $('#offer').value = 'Used';
 update();

@@ -81,7 +81,6 @@ def page(make: str, model: str, g: pd.DataFrame, val: Valuator) -> str:
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)}</title><meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{SITE}cars/{slug(name)}/"><link rel="icon" href="../../icon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../style.css">
-<script>try{{const t=localStorage.getItem('av:theme');if(t)document.documentElement.dataset.theme=t}}catch{{}}</script>
 </head><body>
 <header class="top"><a class="brand" href="../../"><img src="../../icon.svg" alt="" width="30" height="30"> Auto-Valuator</a></header>
 <main class="wrap">

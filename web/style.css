@@ -1,6 +1,4 @@
-:root { --bg: #0d1117; --panel: #161b22; --panel-2: #1f2630; --line: #2d3540; --ink: #e8edf3; --ink-2: #b4bfcc; --muted: #8b97a6; --accent: #2bd576; --accent-ink: #06210f; --amber: #f5c542; --red: #ff6b5e; --green: #2bd576; --blue: #58a6ff; --shadow: 0 10px 30px rgb(0 0 0 / 0.35); color-scheme: dark; }
-:root[data-theme='light'] { --bg: #f3f5f8; --panel: #ffffff; --panel-2: #eef1f5; --line: #d6dce4; --ink: #121820; --ink-2: #364352; --muted: #5a6777; --accent: #0f8a4a; --accent-ink: #ffffff; --amber: #b07800; --red: #c0352b; --green: #0f8a4a; --blue: #1f6feb; --shadow: 0 8px 24px rgb(20 30 40 / 0.08); color-scheme: light; }
-@media (prefers-color-scheme: light) { :root:not([data-theme]) { --bg: #f3f5f8; --panel: #ffffff; --panel-2: #eef1f5; --line: #d6dce4; --ink: #121820; --ink-2: #364352; --muted: #5a6777; --accent: #0f8a4a; --accent-ink: #fff; --amber: #b07800; --red: #c0352b; --green: #0f8a4a; --blue: #1f6feb; --shadow: 0 8px 24px rgb(20 30 40 / 0.08); color-scheme: light; } }
+:root { --bg: #f3f5f8; --panel: #ffffff; --panel-2: #eef1f5; --line: #d6dce4; --ink: #121820; --ink-2: #364352; --muted: #5a6777; --accent: #0f8a4a; --accent-ink: #ffffff; --amber: #b07800; --red: #c0352b; --green: #0f8a4a; --blue: #1f6feb; --shadow: 0 8px 24px rgb(20 30 40 / 0.08); color-scheme: light; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'Segoe UI', system-ui, -apple-system, sans-serif; }
@@ -8,7 +6,6 @@ a { color: var(--blue); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .top { display: flex; justify-content: space-between; align-items: center; width: min(1200px, 100%); margin: 0 auto; padding: 14px 18px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; letter-spacing: 0.02em; font-size: 1.1rem; }
-.ghost { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font-size: 1.2rem; cursor: pointer; }
 .wrap { width: min(1200px, 100%); margin: 0 auto; padding: 0 18px 40px; }
 .intro h1 { margin: 10px 0 6px; font-size: clamp(1.6rem, 1.2rem + 2vw, 2.5rem); line-height: 1.1; letter-spacing: -0.01em; }
 .intro p { margin: 0 0 18px; color: var(--ink-2); max-width: 70ch; }
@@ -20,7 +17,7 @@ a { color: var(--blue); }
 .card h2 { margin: 0 0 12px; font-size: 1rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
 .form { display: grid; gap: 12px; align-content: start; }
 label { display: grid; gap: 5px; font-size: 0.86rem; font-weight: 600; color: var(--ink-2); }
-select, input[type='number'] { min-height: 44px; width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
+select, input[type='number'], input[type='text'] { min-height: 44px; width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--ink); font: inherit; font-variant-numeric: tabular-nums; }
 select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 input[type='range'] { width: 100%; accent-color: var(--accent); min-height: 32px; }
 .out { font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -81,3 +78,9 @@ tr.deployed td { color: var(--ink); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 .card > svg { width: 100%; max-width: 860px; height: auto; display: block; margin: 0 auto; }
 .cta { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-weight: 700; text-decoration: none; }
+.wrap > .card + .card { margin-top: 18px; }
+.condition, .km { display: grid; gap: 12px; }
+.km { gap: 5px; }
+.condition { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+.condition .seg button { min-height: 44px; }
+.condition-note { margin: 0 0 6px; font-weight: 600; color: var(--ink-2); min-height: 1.5em; }
